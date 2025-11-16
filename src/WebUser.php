@@ -143,7 +143,7 @@ class WebUser extends User
             $ip = $request->getUserIP();
             Yii::info("User '$id' logging out from $ip by SimpleSAMLPHP.", __METHOD__);
             $this->getSaml()->logout([
-                'ReturnTo' => $request->getUrl(),
+                'ReturnTo' => ($request->getUrl() == '/site/logout') ? '/' : $request->getUrl(),
             ]);
         }
 

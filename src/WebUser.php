@@ -17,6 +17,7 @@ class WebUser extends User
 
     private $_saml;
     private $_attributes;
+    private static $_isHttpPinned = false;
 
     public function getSaml()
     {
@@ -29,7 +30,9 @@ class WebUser extends User
             if (!isset($this->authSource))
                 throw new InvalidConfigException("SimpleSAMLPHP's auth source is not set");
             
+            $appLoaders = spl_autoload_functions() ?: [];
             require_once($this->autoloaderPath);
+            self::preferAppHttpClasses($appLoaders);
 
             if (class_exists('\SimpleSAML_Auth_Simple')) {
                 $this->_saml = new \SimpleSAML_Auth_Simple($this->authSource);
@@ -41,6 +44,34 @@ class WebUser extends User
         }
 
         return $this->_saml;
+    }
+
+    /**
+     * SimpleSAMLphp ships its own vendor directory and prepends its autoloader, so its (older)
+     * guzzlehttp/psr7 would replace the application's and break the application's Guzzle with
+     * "Call to undefined method GuzzleHttp\Psr7\Utils::...". Guzzle and the PSR HTTP interfaces it
+     * implements must come from the application first; SimpleSAMLphp's copy is only a fallback.
+     *
+     * @param callable[] $appLoaders autoloaders registered before SimpleSAMLphp's
+     */
+    private static function preferAppHttpClasses(array $appLoaders)
+    {
+        if (self::$_isHttpPinned) {
+            return;
+        }
+        self::$_isHttpPinned = true;
+
+        spl_autoload_register(static function ($class) use ($appLoaders) {
+            if (strncmp($class, 'GuzzleHttp\\', 11) !== 0 && strncmp($class, 'Psr\\Http\\', 9) !== 0) {
+                return;
+            }
+            foreach ($appLoaders as $loader) {
+                call_user_func($loader, $class);
+                if (class_exists($class, false) || interface_exists($class, false) || trait_exists($class, false)) {
+                    return;
+                }
+            }
+        }, true, true);
     }
 
     protected function getAttributesInternal()

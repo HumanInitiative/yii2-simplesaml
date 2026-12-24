@@ -44,3 +44,17 @@ Add this to your config
 	'superuserPermissionName' => 'superuserAccess',
 ],
 ```
+
+Guzzle and SimpleSAMLphp
+------------
+
+SimpleSAMLphp has its own `vendor` directory and its autoloader takes precedence over the application's.
+After loading it, `WebUser` makes sure that `GuzzleHttp\*` and `Psr\Http\*` classes are still taken from the
+application's `vendor` first, so the application's Guzzle keeps working whatever SimpleSAMLphp version is used.
+
+Test
+------------
+
+```
+php tests/http-autoload.php
+```
